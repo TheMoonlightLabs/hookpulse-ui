@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HookPulse — Silent Webhook, Cron &amp; Drift Canary Monitor</title>
+  <style>
+    :root {
+      --bg: #090d16; --panel: #111827; --border: #1f2937; --text: #f3f4f6; --muted: #9ca3af;
+      --cyan: #38bdf8; --emerald: #10b981; --amber: #f59e0b; --rose: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 18px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 22px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .pill { font-size: 12px; padding: 5px 12px; border-radius: 999px; background: rgba(16,185,129,0.14); color: var(--emerald); border: 1px solid rgba(16,185,129,0.3); }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; background: var(--panel); padding: 12px; border-radius: 10px; border: 1px solid var(--border); }
+    input { flex: 1; min-width: 240px; background: #060911; border: 1px solid var(--border); color: var(--text); padding: 9px 12px; border-radius: 8px; font-size: 13px; }
+    button { background: var(--cyan); color: #041019; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .card .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .card .v { font-size: 26px; font-weight: 700; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); background: #0d1320; }
+    .status { font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 999px; }
+    .ok { background: rgba(16,185,129,0.15); color: var(--emerald); }
+    .warn { background: rgba(245,158,11,0.15); color: var(--amber); }
+    .fail { background: rgba(244,63,94,0.15); color: var(--rose); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>⚡ HookPulse</h1>
+        <div class="sub">Zero-Login Monitor for Silent Cron Drops, Webhook 500s &amp; Stale-Data 200-OK Drift Canaries</div>
+      </div>
+      <span class="pill" id="conn-badge">SYNTHETIC DEMO MODE</span>
+    </header>
+
+    <div class="bar">
+      <input id="api-url" type="url" placeholder="Enter HookPulse Worker URL (e.g. https://hookpulse.workers.dev)" />
+      <button id="btn-connect">Connect &amp; Probe</button>
+    </div>
+
+    <div class="grid">
+      <div class="card"><div class="k">Active Monitors</div><div class="v mono" id="m-total">3</div></div>
+      <div class="card"><div class="k">Healthy</div><div class="v mono" style="color:var(--emerald)" id="m-ok">2</div></div>
+      <div class="card"><div class="k">Drift / Silent Drop</div><div class="v mono" style="color:var(--amber)" id="m-warn">1</div></div>
+      <div class="card"><div class="k">Webhook 500s</div><div class="v mono" style="color:var(--rose)" id="m-fail">0</div></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Monitor</th><th>Type</th><th>Last Seen</th><th>Latency</th><th>Status</th></tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td>stripe-billing-webhook</td><td class="mono">WEBHOOK</td><td class="mono">12s ago</td><td class="mono">142 ms</td><td><span class="status ok">200 OK</span></td></tr>
+        <tr><td>nightly-etl-heartbeat</td><td class="mono">CRON</td><td class="mono">4m ago</td><td class="mono">38 ms</td><td><span class="status ok">NOMINAL</span></td></tr>
+        <tr><td>pricing-feed-canary</td><td class="mono">DRIFT</td><td class="mono">3h 12m ago</td><td class="mono">91 ms</td><td><span class="status warn">STALE 200-OK</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const badge = document.getElementById("conn-badge");
+    document.getElementById("btn-connect").addEventListener("click", async () => {
+      const base = document.getElementById("api-url").value.trim().replace(/\/$/, "");
+      if (!base) return;
+      badge.textContent = "PROBING...";
+      try {
+        const res = await fetch(`${base}/health`);
+        if (res.ok) {
+          badge.textContent = "LIVE WORKER CONNECTED";
+          badge.style.color = "#10b981";
+        } else {
+          badge.textContent = `HTTP ${res.status}`;
+          badge.style.color = "#f43f5e";
+        }
+      } catch (err) {
+        badge.textContent = "CONNECTION ERROR";
+        badge.style.color = "#f43f5e";
+      }
+    });
+  </script>
+</body>
+</html>
